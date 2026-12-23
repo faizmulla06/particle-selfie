@@ -3,6 +3,7 @@
 import { W, H, drawCity } from "./city";
 import type { ParticleData } from "./particles";
 import type { ColorMode, SceneLike } from "./scene";
+import { makeShadow } from "./shadow";
 
 const TINTS: Record<Exclude<ColorMode, "photo">, [number, number, number]> = {
   gold: [1.0, 0.78, 0.42],
@@ -31,6 +32,7 @@ export class Canvas2DScene implements SceneLike {
   img: ImageData;
   acc = new Float32Array(LW * LH * 3);
   data: ParticleData | null = null;
+  shadow: HTMLCanvasElement | null = null;
   raf = 0;
   start = performance.now();
   introStart = performance.now();
@@ -62,6 +64,7 @@ export class Canvas2DScene implements SceneLike {
   }
   setParticles(data: ParticleData) {
     this.data = data;
+    this.shadow = makeShadow(data);
     this.replayIntro();
   }
   replayIntro() {
@@ -87,6 +90,11 @@ export class Canvas2DScene implements SceneLike {
     const t = (now - this.start) / 1000;
     const intro = Math.min(1, (now - this.introStart) / this.introDuration);
     const dis = this.dissolveOverride ?? this.dissolve;
+    if (this.shadow) {
+      ctx.globalAlpha = 0.75 * intro * (1 - Math.min(1, dis) * 0.75);
+      ctx.drawImage(this.shadow, 0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
     const acc = this.acc;
     acc.fill(0);
     const [bx0, by0, bx1, by1] = d.bounds;

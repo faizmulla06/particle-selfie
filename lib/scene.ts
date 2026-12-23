@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { W, H, drawCity } from "./city";
 import type { ParticleData } from "./particles";
+import { makeShadow } from "./shadow";
 
 const vertex = /* glsl */ `
 uniform float uTime;
@@ -145,6 +146,7 @@ export class ParticleScene implements SceneLike {
   points: THREE.Points | null = null;
   bgTexture: THREE.CanvasTexture;
   bgCanvas: HTMLCanvasElement;
+  shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   raf = 0;
   start = performance.now();
   introStart = performance.now();
@@ -175,6 +177,14 @@ export class ParticleScene implements SceneLike {
     );
     bg.position.set(W / 2, H / 2, -5);
     this.scene.add(bg);
+
+    this.shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(W, H),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false }),
+    );
+    this.shadow.position.set(W / 2, H / 2, -4);
+    this.shadow.renderOrder = 1;
+    this.scene.add(this.shadow);
 
     this.material = new THREE.ShaderMaterial({
       vertexShader: vertex,
@@ -218,6 +228,12 @@ export class ParticleScene implements SceneLike {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(W / 2, H / 2, 0), 1e5);
     this.points = new THREE.Points(g, this.material);
     this.points.frustumCulled = false;
+    this.points.renderOrder = 2;
+    const old = this.shadow.material.map;
+    const tex = new THREE.CanvasTexture(makeShadow(data));
+    this.shadow.material.map = tex;
+    this.shadow.material.needsUpdate = true;
+    old?.dispose();
     this.scene.add(this.points);
     const [a, b, c, d] = data.bounds;
     (this.material.uniforms.uBounds.value as THREE.Vector4).set(a, b, c, d);
@@ -249,7 +265,9 @@ export class ParticleScene implements SceneLike {
     const t = (now - this.start) / 1000;
     u.uTime.value = t;
     u.uIntro.value = Math.min(1, (now - this.introStart) / this.introDuration);
-    u.uDissolve.value = this.dissolveOverride ?? this.dissolve;
+    const dis = this.dissolveOverride ?? this.dissolve;
+    u.uDissolve.value = dis;
+    this.shadow.material.opacity = 0.75 * u.uIntro.value * (1 - Math.min(1, dis) * 0.75);
     this.onFrame?.(now);
     this.renderer.render(this.scene, this.camera);
   }
