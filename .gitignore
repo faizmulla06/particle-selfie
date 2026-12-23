@@ -1,0 +1,7 @@
+node_modules
+.next
+out
+public/mediapipe/wasm
+.vercel
+*.log
+next-env.d.ts
