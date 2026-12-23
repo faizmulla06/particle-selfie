@@ -161,20 +161,29 @@ export default function ParticleApp() {
       setNote("");
       setStatus("Loading the effect (first time takes a few seconds)…");
       try {
-        const { segmentPerson } = await import("@/lib/segment");
-        setStatus("Finding you in the photo…");
-        await new Promise((r) => setTimeout(r, 30));
-        const mask = await segmentPerson(photo);
+        let mask: Mask;
+        let segError = "";
+        try {
+          const { segmentPerson } = await import("@/lib/segment");
+          setStatus("Finding you in the photo…");
+          await new Promise((r) => setTimeout(r, 30));
+          mask = await segmentPerson(photo);
+        } catch (err) {
+          console.error(err);
+          segError = err instanceof Error ? err.message : String(err);
+          mask = { data: new Float32Array(1), width: 1, height: 1 };
+        }
         photoRef.current = { photo, mask };
         setStatus("Turning you into stardust…");
         const { buildParticles } = await import("@/lib/particles");
         const data = buildParticles(photo, mask, density, Date.now() % 1000);
-        if (!data.foundPerson) setNote("I couldn't find a person clearly, so I used the middle of the photo.");
+        if (segError) setNote(`The cut-out didn't run on this browser, so I used the middle of the photo. (${segError.slice(0, 120)})`);
+        else if (!data.foundPerson) setNote("I couldn't find a person clearly, so I used the middle of the photo.");
         sceneRef.current?.setParticles(data);
         setMode("editor");
       } catch (e) {
         console.error(e);
-        setError("Something went wrong while processing the photo. Please try another one.");
+        setError(`Something went wrong while processing the photo. Please try another one. (${e instanceof Error ? e.message.slice(0, 120) : ""})`);
         setMode("home");
       }
     },
