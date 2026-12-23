@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { W, H } from "@/lib/city";
-import type { ParticleScene, ColorMode } from "@/lib/scene";
+import type { SceneLike, ColorMode } from "@/lib/scene";
 import type { Density } from "@/lib/particles";
 import type { Mask } from "@/lib/segment";
 
@@ -37,7 +37,7 @@ export default function ParticleApp() {
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const sceneRef = useRef<ParticleScene | null>(null);
+  const sceneRef = useRef<SceneLike | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const photoRef = useRef<{ photo: HTMLCanvasElement; mask: Mask } | null>(null);
   const autoRef = useRef(false);
@@ -73,14 +73,21 @@ export default function ParticleApp() {
   useEffect(() => {
     let disposed = false;
     (async () => {
-      const [{ ParticleScene }, { makeDemo }, { buildParticles }] = await Promise.all([
+      const [{ ParticleScene, hasWebGL }, { Canvas2DScene }, { makeDemo }, { buildParticles }] = await Promise.all([
         import("@/lib/scene"),
+        import("@/lib/scene2d"),
         import("@/lib/demo"),
         import("@/lib/particles"),
       ]);
       if (disposed || !canvasRef.current) return;
       try {
-        const scene = new ParticleScene(canvasRef.current);
+        const force2d = new URLSearchParams(location.search).get("mode") === "2d";
+        let scene: SceneLike;
+        if (!force2d && hasWebGL()) {
+          scene = new ParticleScene(canvasRef.current);
+        } else {
+          scene = new Canvas2DScene(canvasRef.current);
+        }
         sceneRef.current = scene;
         const demo = makeDemo();
         scene.setParticles(buildParticles(demo.photo, demo.mask, "medium"));
@@ -93,7 +100,7 @@ export default function ParticleApp() {
         };
       } catch (e) {
         console.error(e);
-        setError("This browser could not start WebGL, which the effect needs. Try Chrome on your phone.");
+        setError("This browser could not start the effect. Try Chrome on your phone.");
       }
     })();
     return () => {

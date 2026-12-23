@@ -114,7 +114,30 @@ const TINTS: Record<Exclude<ColorMode, "photo">, [number, number, number]> = {
   white: [1.0, 1.0, 1.0],
 };
 
-export class ParticleScene {
+export interface SceneLike {
+  canvas: HTMLCanvasElement;
+  dissolve: number;
+  dissolveOverride: number | null;
+  onFrame: ((t: number) => void) | null;
+  setCity(seed: number): void;
+  setParticles(data: ParticleData): void;
+  replayIntro(): void;
+  setColorMode(mode: ColorMode): void;
+  setPointer(x: number, y: number, on: boolean): void;
+  toBlob(type?: string, quality?: number): Promise<Blob | null>;
+  dispose(): void;
+}
+
+export function hasWebGL() {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+export class ParticleScene implements SceneLike {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
   camera = new THREE.OrthographicCamera(0, W, H, 0, -10, 10);
