@@ -62,11 +62,15 @@ export default function ParticleApp() {
   const [scatter, setScatterAmt] = useState(45);
   const [scatterSize, setScatterSize] = useState(35);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  const savedAtRef = useRef<string | null>(null);
+  savedAtRef.current = savedAt;
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [toast, setToast] = useState("");
   const [sceneReady, setSceneReady] = useState(false);
+  const [fullView, setFullView] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   // restore saved settings
   useEffect(() => {
@@ -86,18 +90,22 @@ export default function ParticleApp() {
     }
   }, []);
 
-  // fit the 9:16 canvas inside the stage
+  const full = mode === "editor" && fullView;
+
+  // fit the 9:16 canvas inside the stage; in full view it fills the whole screen
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => {
+    const fit = () => {
       const r = el.getBoundingClientRect();
-      const s = Math.min(r.width / W, r.height / H);
+      const s = full ? Math.max(r.width / W, r.height / H) : Math.min(r.width / W, r.height / H);
       setSize({ w: Math.floor(W * s), h: Math.floor(H * s) });
-    });
+    };
+    const ro = new ResizeObserver(fit);
     ro.observe(el);
+    fit();
     return () => ro.disconnect();
-  }, []);
+  }, [full]);
 
   // create the scene once, with the demo figure
   useEffect(() => {
@@ -160,7 +168,8 @@ export default function ParticleApp() {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(v));
       setSavedAt("saved");
-      flash("Settings saved for your next photos");
+      setFullView(true);
+      flash("Settings saved. Tap Settings to change them");
     } catch {
       flash("Couldn't save settings in this browser");
     }
@@ -211,6 +220,8 @@ export default function ParticleApp() {
         if (segError) setNote(`The cut-out didn't run on this browser, so I used the middle of the photo. (${segError.slice(0, 120)})`);
         else if (!data.foundPerson) setNote("I couldn't find a person clearly, so I used the middle of the photo.");
         sceneRef.current?.setParticles(data);
+        setShareOpen(false);
+        setFullView(savedAtRef.current !== null);
         setMode("editor");
       } catch (e) {
         console.error(e);
@@ -262,6 +273,7 @@ export default function ParticleApp() {
   };
 
   const sharePhoto = async () => {
+    setShareOpen(false);
     const s = sceneRef.current;
     if (!s) return;
     const blob = await s.toBlob("image/jpeg", 0.95);
@@ -275,6 +287,26 @@ export default function ParticleApp() {
       }
     } catch {
       /* user closed the share sheet */
+    }
+  };
+
+  const shareLink = async () => {
+    setShareOpen(false);
+    const url = window.location.origin;
+    const data = { title: "Stardust Selfie", text: "Turn your photo into glowing stardust over a night city", url };
+    if (navigator.share) {
+      try {
+        await navigator.share(data);
+        return;
+      } catch (e) {
+        if (e instanceof Error && e.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      flash("Link copied");
+    } catch {
+      flash(url);
     }
   };
 
@@ -342,7 +374,7 @@ export default function ParticleApp() {
   };
 
   return (
-    <main className="app">
+    <main className={`app${full ? " full" : ""}`}>
       <div className="stage" ref={stageRef}>
         <canvas
           ref={canvasRef}
@@ -371,10 +403,60 @@ export default function ParticleApp() {
           </div>
         )}
 
+        {full && !recording && (
+          <div className="topbar">
+            <button
+              className="pill"
+              onClick={() => {
+                setShareOpen(false);
+                setFullView(false);
+              }}
+            >
+              <span aria-hidden>⚙</span> Settings
+            </button>
+            <button className="pill" onClick={() => setShareOpen((o) => !o)}>
+              <span aria-hidden>↗</span> Share
+            </button>
+          </div>
+        )}
+
+        {shareOpen && mode === "editor" && (
+          <div className="sheet" role="dialog" aria-label="Share">
+            <button className="sheet-btn" onClick={sharePhoto}>
+              Share image
+            </button>
+            <button className="sheet-btn" onClick={shareLink}>
+              Share app link so others can try it
+            </button>
+            <button
+              className="sheet-btn"
+              onClick={() => {
+                setShareOpen(false);
+                savePhoto();
+              }}
+            >
+              Save photo
+            </button>
+            <button
+              className="sheet-btn"
+              onClick={() => {
+                setShareOpen(false);
+                recordVideo();
+              }}
+            >
+              Save video
+            </button>
+            <button className="sheet-btn muted" onClick={() => setShareOpen(false)}>
+              Cancel
+            </button>
+          </div>
+        )}
+
         {recording && <div className="rec">● Recording</div>}
         {toast && <div className="toast">{toast}</div>}
       </div>
 
+      {!full && (
       <section className="panel">
         {error && <div className="error">{error}</div>}
 
@@ -468,7 +550,7 @@ export default function ParticleApp() {
               <button className="btn" disabled={recording} onClick={recordVideo}>
                 {recording ? "Recording…" : "Save video"}
               </button>
-              <button className="btn icon" disabled={recording} onClick={sharePhoto} aria-label="Share">
+              <button className="btn icon" disabled={recording} onClick={() => setShareOpen((o) => !o)} aria-label="Share">
                 Share
               </button>
             </div>
@@ -487,8 +569,9 @@ export default function ParticleApp() {
             </button>
           </>
         )}
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
       </section>
+      )}
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
     </main>
   );
 }
