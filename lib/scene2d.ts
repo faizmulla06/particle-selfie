@@ -43,6 +43,8 @@ export class Canvas2DScene implements SceneLike {
   mono = 0;
   tint: [number, number, number] = [1, 1, 1];
   pointer = { x: -9999, y: -9999, on: false };
+  repelStrength = 140;
+  repelRadius = 190;
 
   constructor(public canvas: HTMLCanvasElement) {
     canvas.width = W;
@@ -79,6 +81,10 @@ export class Canvas2DScene implements SceneLike {
   }
   setPointer(x: number, y: number, on: boolean) {
     this.pointer = { x, y, on };
+  }
+  setScatter(amount: number, size: number) {
+    this.repelStrength = amount * 320;
+    this.repelRadius = 80 + size * 340;
   }
 
   draw(now: number) {
@@ -148,12 +154,13 @@ export class Canvas2DScene implements SceneLike {
         x = hx + Math.sin(t * 0.4 + seed * 12) * 30;
         alpha = (0.25 + 0.3 * Math.sin(t * 1.7 + seed * 40)) * smoothstep(0, 1, intro);
       }
-      if (P.on) {
+      if (P.on && this.repelStrength > 0) {
         const dx = x - P.x, dy = y - P.y;
         const dist = Math.hypot(dx, dy);
-        if (dist < 190) {
-          const k = (190 - dist) / 190;
-          const m = (k * k * 140) / Math.max(dist, 0.001);
+        const R = this.repelRadius;
+        if (dist < R) {
+          const k = (R - dist) / R;
+          const m = (k * k * this.repelStrength) / Math.max(dist, 0.001);
           x += dx * m;
           y += dy * m;
         }

@@ -6,7 +6,18 @@ import type { SceneLike, ColorMode } from "@/lib/scene";
 import type { Density } from "@/lib/particles";
 import type { Mask } from "@/lib/segment";
 
-type Mode = "home" | "camera" | "working" | "editor";
+type Mode = "home" | "working" | "editor";
+
+const SETTINGS_KEY = "stardust-selfie-settings";
+
+type Settings = {
+  dissolve: number;
+  auto: boolean;
+  color: ColorMode;
+  density: Density;
+  scatter: number;
+  scatterSize: number;
+};
 
 const COLORS: { id: ColorMode; label: string; swatch: string }[] = [
   { id: "photo", label: "Photo", swatch: "linear-gradient(135deg,#ffd29a,#ff7aa8,#7ab8ff)" },
@@ -35,10 +46,8 @@ function drawToCanvas(src: CanvasImageSource, sw: number, sh: number, mirror: bo
 export default function ParticleApp() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const sceneRef = useRef<SceneLike | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
   const photoRef = useRef<{ photo: HTMLCanvasElement; mask: Mask } | null>(null);
   const autoRef = useRef(false);
 
@@ -50,11 +59,32 @@ export default function ParticleApp() {
   const [auto, setAuto] = useState(false);
   const [color, setColor] = useState<ColorMode>("photo");
   const [density, setDensity] = useState<Density>("medium");
-  const [facing, setFacing] = useState<"user" | "environment">("user");
+  const [scatter, setScatterAmt] = useState(45);
+  const [scatterSize, setScatterSize] = useState(35);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [toast, setToast] = useState("");
+  const [sceneReady, setSceneReady] = useState(false);
+
+  // restore saved settings
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return;
+      const v = JSON.parse(raw) as Partial<Settings>;
+      if (typeof v.dissolve === "number") setDissolve(v.dissolve);
+      if (typeof v.auto === "boolean") setAuto(v.auto);
+      if (v.color && COLORS.some((c) => c.id === v.color)) setColor(v.color);
+      if (v.density === "low" || v.density === "medium" || v.density === "high") setDensity(v.density);
+      if (typeof v.scatter === "number") setScatterAmt(v.scatter);
+      if (typeof v.scatterSize === "number") setScatterSize(v.scatterSize);
+      setSavedAt("saved");
+    } catch {
+      /* ignore broken saved settings */
+    }
+  }, []);
 
   // fit the 9:16 canvas inside the stage
   useEffect(() => {
@@ -92,6 +122,8 @@ export default function ParticleApp() {
         const demo = makeDemo();
         scene.setParticles(buildParticles(demo.photo, demo.mask, "medium"));
         scene.setColorMode("photo");
+        scene.setScatter(0.45, 0.35);
+        setSceneReady(true);
         scene.onFrame = (now) => {
           if (autoRef.current && scene.dissolveOverride === null) {
             const v = (Math.sin(now / 2600) * 0.5 + 0.5) * 0.85;
@@ -113,46 +145,45 @@ export default function ParticleApp() {
   useEffect(() => {
     autoRef.current = auto;
     if (!auto && sceneRef.current) sceneRef.current.dissolve = dissolve / 100;
-  }, [auto, dissolve]);
+  }, [auto, dissolve, sceneReady]);
 
   useEffect(() => {
     sceneRef.current?.setColorMode(color);
-  }, [color]);
+  }, [color, sceneReady]);
+
+  useEffect(() => {
+    sceneRef.current?.setScatter(scatter / 100, scatterSize / 100);
+  }, [scatter, scatterSize, sceneReady]);
+
+  const saveSettings = () => {
+    const v: Settings = { dissolve, auto, color, density, scatter, scatterSize };
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(v));
+      setSavedAt("saved");
+      flash("Settings saved for your next photos");
+    } catch {
+      flash("Couldn't save settings in this browser");
+    }
+  };
+
+  const resetSettings = () => {
+    try {
+      localStorage.removeItem(SETTINGS_KEY);
+    } catch {}
+    setDissolve(30);
+    setAuto(false);
+    setColor("photo");
+    setScatterAmt(45);
+    setScatterSize(35);
+    setSavedAt(null);
+    if (density !== "medium") rebuild("medium");
+    flash("Settings reset to the defaults");
+  };
 
   const flash = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(""), 2600);
   };
-
-  const stopCamera = () => {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-  };
-
-  const startCamera = useCallback(async (face: "user" | "environment") => {
-    setError("");
-    stopCamera();
-    import("@/lib/segment").then((m) => m.preloadSegmenter());
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: face, width: { ideal: 1280 }, height: { ideal: 1280 } },
-        audio: false,
-      });
-      streamRef.current = stream;
-      setMode("camera");
-      requestAnimationFrame(() => {
-        const v = videoRef.current;
-        if (v) {
-          v.srcObject = stream;
-          v.play().catch(() => {});
-        }
-      });
-    } catch (e) {
-      console.error(e);
-      setError("I couldn't open the camera. Allow camera access for this site, or use Upload photo instead.");
-      setMode("home");
-    }
-  }, []);
 
   const process = useCallback(
     async (photo: HTMLCanvasElement) => {
@@ -189,14 +220,6 @@ export default function ParticleApp() {
     },
     [density],
   );
-
-  const capture = () => {
-    const v = videoRef.current;
-    if (!v || !v.videoWidth) return;
-    const c = drawToCanvas(v, v.videoWidth, v.videoHeight, facing === "user");
-    stopCamera();
-    process(c);
-  };
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -315,7 +338,6 @@ export default function ParticleApp() {
   };
 
   const goHome = () => {
-    stopCamera();
     setMode("home");
   };
 
@@ -327,27 +349,18 @@ export default function ParticleApp() {
           width={W}
           height={H}
           style={{ width: size.w, height: size.h }}
-          className={mode === "camera" ? "hidden" : ""}
           onPointerDown={(e) => onPointer(e, true)}
           onPointerMove={(e) => onPointer(e, true)}
           onPointerUp={(e) => onPointer(e, false)}
           onPointerLeave={(e) => onPointer(e, false)}
           onPointerCancel={(e) => onPointer(e, false)}
         />
-        {mode === "camera" && (
-          <div className="camera" style={{ width: size.w, height: size.h }}>
-            <video ref={videoRef} playsInline muted className={facing === "user" ? "mirror" : ""} />
-            <div className="cam-guide">Fit your head and shoulders in the frame</div>
-          </div>
-        )}
-
         {mode === "home" && (
           <div className="overlay home">
-            <div className="brand">faizmulla</div>
             <h1>
               Stardust <span>Selfie</span>
             </h1>
-            <p>Become glowing particles over a night city. Your photo stays on your phone.</p>
+            <p>Upload a photo and become glowing particles over a night city. Your photo stays on your phone.</p>
           </div>
         )}
 
@@ -367,30 +380,8 @@ export default function ParticleApp() {
 
         {mode === "home" && (
           <div className="row">
-            <button className="btn primary" onClick={() => startCamera(facing)}>
-              Take selfie
-            </button>
-            <button className="btn" onClick={() => fileRef.current?.click()}>
-              Upload photo
-            </button>
-          </div>
-        )}
-
-        {mode === "camera" && (
-          <div className="row cam-row">
-            <button className="btn ghost" onClick={goHome}>
-              Cancel
-            </button>
-            <button className="shutter" aria-label="Take photo" onClick={capture} />
-            <button
-              className="btn ghost"
-              onClick={() => {
-                const f = facing === "user" ? "environment" : "user";
-                setFacing(f);
-                startCamera(f);
-              }}
-            >
-              Flip
+            <button className="btn primary" onClick={() => fileRef.current?.click()}>
+              Upload a photo
             </button>
           </div>
         )}
@@ -414,6 +405,35 @@ export default function ParticleApp() {
                 <button className={`chip ${auto ? "on" : ""}`} onClick={() => setAuto((a) => !a)}>
                   Auto
                 </button>
+              </div>
+            </div>
+            <div className="control">
+              <label>
+                Hover scatter <b>{scatter === 0 ? "off" : `${scatter}%`}</b>
+              </label>
+              <div className="slider-row">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={scatter}
+                  aria-label="How far the dots scatter"
+                  onChange={(e) => setScatterAmt(Number(e.target.value))}
+                />
+              </div>
+              <label>
+                Scatter area <b>{scatterSize}%</b>
+              </label>
+              <div className="slider-row">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={scatterSize}
+                  disabled={scatter === 0}
+                  aria-label="Size of the scatter area"
+                  onChange={(e) => setScatterSize(Number(e.target.value))}
+                />
               </div>
             </div>
             <div className="chips">
@@ -452,8 +472,18 @@ export default function ParticleApp() {
                 Share
               </button>
             </div>
+            <div className="row">
+              <button className="btn" disabled={recording} onClick={saveSettings}>
+                {savedAt ? "Update saved settings" : "Save settings"}
+              </button>
+              {savedAt && (
+                <button className="btn icon" disabled={recording} onClick={resetSettings}>
+                  Reset
+                </button>
+              )}
+            </div>
             <button className="link" disabled={recording} onClick={goHome}>
-              New selfie
+              Upload another photo
             </button>
           </>
         )}

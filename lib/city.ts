@@ -94,6 +94,30 @@ function drawLayer(ctx: CanvasRenderingContext2D, rnd: () => number, L: Layer, s
   }
 }
 
+export const BRAND = "faizmulla";
+
+function drawBrand(ctx: CanvasRenderingContext2D) {
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "700 40px ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+  if ("letterSpacing" in c) c.letterSpacing = "14px";
+  ctx.shadowColor = "rgba(255,190,120,0.65)";
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = "rgba(255,226,190,0.92)";
+  ctx.fillText(BRAND.toUpperCase(), W / 2 + 7, 92);
+  ctx.shadowBlur = 0;
+  // thin glowing line under the name
+  const g = ctx.createLinearGradient(W / 2 - 150, 0, W / 2 + 150, 0);
+  g.addColorStop(0, "rgba(255,200,150,0)");
+  g.addColorStop(0.5, "rgba(255,200,150,0.7)");
+  g.addColorStop(1, "rgba(255,200,150,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(W / 2 - 150, 128, 300, 2);
+  ctx.restore();
+}
+
 export function drawCity(canvas: HTMLCanvasElement, seed: number) {
   canvas.width = W;
   canvas.height = H;
@@ -185,4 +209,6 @@ export function drawCity(canvas: HTMLCanvasElement, seed: number) {
   vig.addColorStop(1, "rgba(0,0,0,0.55)");
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, W, H);
+
+  drawBrand(ctx);
 }

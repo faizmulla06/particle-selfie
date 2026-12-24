@@ -11,6 +11,8 @@ uniform float uDissolve;
 uniform float uIntro;
 uniform vec2 uPointer;
 uniform float uPointerOn;
+uniform float uRepelRadius;
+uniform float uRepelStrength;
 uniform vec4 uBounds;
 attribute vec3 aColor;
 attribute float aSize;
@@ -70,13 +72,13 @@ void main() {
   }
 
   // push particles away from a finger
-  if (uPointerOn > 0.5) {
+  if (uPointerOn > 0.5 && uRepelStrength > 0.0) {
     vec2 d = pos - uPointer;
     float dist = length(d);
-    float R = 190.0;
+    float R = uRepelRadius;
     if (dist < R) {
       float k = (R - dist) / R;
-      pos += (d / max(dist, 0.001)) * k * k * 140.0;
+      pos += (d / max(dist, 0.001)) * k * k * uRepelStrength;
     }
   }
 
@@ -125,6 +127,7 @@ export interface SceneLike {
   replayIntro(): void;
   setColorMode(mode: ColorMode): void;
   setPointer(x: number, y: number, on: boolean): void;
+  setScatter(amount: number, size: number): void;
   toBlob(type?: string, quality?: number): Promise<Blob | null>;
   dispose(): void;
 }
@@ -199,6 +202,8 @@ export class ParticleScene implements SceneLike {
         uIntro: { value: 0 },
         uPointer: { value: new THREE.Vector2(-9999, -9999) },
         uPointerOn: { value: 0 },
+        uRepelRadius: { value: 190 },
+        uRepelStrength: { value: 140 },
         uBounds: { value: new THREE.Vector4(0, 0, W, H) },
         uMono: { value: 0 },
         uTint: { value: new THREE.Vector3(1, 1, 1) },
@@ -257,6 +262,12 @@ export class ParticleScene implements SceneLike {
   setPointer(x: number, y: number, on: boolean) {
     (this.material.uniforms.uPointer.value as THREE.Vector2).set(x, y);
     this.material.uniforms.uPointerOn.value = on ? 1 : 0;
+  }
+
+  /** amount 0..1 (0 = off), size 0..1 */
+  setScatter(amount: number, size: number) {
+    this.material.uniforms.uRepelStrength.value = amount * 320;
+    this.material.uniforms.uRepelRadius.value = 80 + size * 340;
   }
 
   loop(now: number) {
