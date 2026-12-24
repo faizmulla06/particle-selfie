@@ -98,7 +98,11 @@ export default function ParticleApp() {
     if (!el) return;
     const fit = () => {
       const r = el.getBoundingClientRect();
-      const s = full ? Math.max(r.width / W, r.height / H) : Math.min(r.width / W, r.height / H);
+      const contain = Math.min(r.width / W, r.height / H);
+      const cover = Math.max(r.width / W, r.height / H);
+      // Full view fills the screen only when that crops a little (tall phones).
+      // On wide screens like a PC it would zoom in a lot, so the whole picture is shown instead.
+      const s = full && cover / contain <= 1.3 ? cover : contain;
       setSize({ w: Math.floor(W * s), h: Math.floor(H * s) });
     };
     const ro = new ResizeObserver(fit);
