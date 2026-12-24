@@ -5,3 +5,4 @@ public/mediapipe/wasm
 .vercel
 *.log
 next-env.d.ts
+*.tsbuildinfo
