@@ -407,11 +407,11 @@ export default function ParticleApp() {
                 </button>
               </div>
             </div>
-            <div className="control">
-              <label>
-                Hover scatter <b>{scatter === 0 ? "off" : `${scatter}%`}</b>
-              </label>
-              <div className="slider-row">
+            <div className="control two">
+              <div>
+                <label>
+                  Hover scatter <b>{scatter === 0 ? "off" : `${scatter}%`}</b>
+                </label>
                 <input
                   type="range"
                   min={0}
@@ -421,10 +421,10 @@ export default function ParticleApp() {
                   onChange={(e) => setScatterAmt(Number(e.target.value))}
                 />
               </div>
-              <label>
-                Scatter area <b>{scatterSize}%</b>
-              </label>
-              <div className="slider-row">
+              <div>
+                <label>
+                  Scatter area <b>{scatterSize}%</b>
+                </label>
                 <input
                   type="range"
                   min={0}
@@ -473,11 +473,11 @@ export default function ParticleApp() {
               </button>
             </div>
             <div className="row">
-              <button className="btn" disabled={recording} onClick={saveSettings}>
+              <button className="btn small" disabled={recording} onClick={saveSettings}>
                 {savedAt ? "Update saved settings" : "Save settings"}
               </button>
               {savedAt && (
-                <button className="btn icon" disabled={recording} onClick={resetSettings}>
+                <button className="btn small icon" disabled={recording} onClick={resetSettings}>
                   Reset
                 </button>
               )}

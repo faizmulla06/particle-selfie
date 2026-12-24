@@ -60,3 +60,6 @@ input[type=range] { flex: 1; accent-color: #ffb78f; height: 28px; }
 /* keep the editor controls from squeezing the picture on small phones */
 .panel { max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; gap: 9px; }
 .control label + .slider-row + label { margin-top: 2px; }
+.control.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.control.two input[type=range] { width: 100%; }
+.btn.small { height: 40px; font-size: 14px; }
