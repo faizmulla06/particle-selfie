@@ -78,7 +78,7 @@ input[type=range] { flex: 1; accent-color: #ffb78f; height: 28px; }
 
 /* wide screens (PC): controls sit beside the picture instead of under it */
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
-  .app:not(.full) { flex-direction: row; align-items: stretch; }
-  .app:not(.full) .stage { padding: 16px 0 16px 16px; }
-  .app:not(.full) .panel { width: 400px; max-width: 400px; max-height: none; height: 100%; margin: 0; padding: 20px 20px 20px 16px; justify-content: center; }
+  .app.editing:not(.full) { flex-direction: row; align-items: stretch; }
+  .app.editing:not(.full) .stage { padding: 16px 0 16px 16px; }
+  .app.editing:not(.full) .panel { width: 400px; max-width: 400px; max-height: none; height: 100%; margin: 0; padding: 20px 20px 20px 16px; justify-content: center; }
 }

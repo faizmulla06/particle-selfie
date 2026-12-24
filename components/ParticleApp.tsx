@@ -97,7 +97,11 @@ export default function ParticleApp() {
     const el = stageRef.current;
     if (!el) return;
     const fit = () => {
-      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const r = {
+        width: el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+        height: el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom),
+      };
       const contain = Math.min(r.width / W, r.height / H);
       const cover = Math.max(r.width / W, r.height / H);
       // Full view fills the screen only when that crops a little (tall phones).
@@ -109,7 +113,7 @@ export default function ParticleApp() {
     ro.observe(el);
     fit();
     return () => ro.disconnect();
-  }, [full]);
+  }, [full, mode]);
 
   // create the scene once, with the demo figure
   useEffect(() => {
@@ -378,7 +382,7 @@ export default function ParticleApp() {
   };
 
   return (
-    <main className={`app${full ? " full" : ""}`}>
+    <main className={`app${full ? " full" : ""}${mode === "editor" ? " editing" : ""}`}>
       <div className="stage" ref={stageRef}>
         <canvas
           ref={canvasRef}
